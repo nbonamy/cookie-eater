@@ -24,7 +24,7 @@ async function refresh(){
 }
 async function availability(){
  const r=await send({type:'status'});
- const labels={available:'On-device interpretation for unfamiliar banners.',deviceNotEligible:'This Mac uses bundled rules.',appleIntelligenceNotEnabled:'Turn on Apple Intelligence in System Settings to interpret unfamiliar banners.',modelNotReady:'Apple Intelligence is getting ready. Bundled rules are active.',unsupportedOS:'Apple Intelligence requires macOS 26 or later. Bundled rules are active.',bridgeUnavailable:'Open Cookie Eater and reload Safari to reconnect. Bundled rules are active.',timeout:'Apple Intelligence is taking longer than expected. Bundled rules are active.'};
+ const labels={available:'Available for supported cookie banners.',deviceNotEligible:'This Mac uses bundled rules.',appleIntelligenceNotEnabled:'Turn on Apple Intelligence in System Settings to interpret unfamiliar banners.',modelNotReady:'Apple Intelligence is getting ready. Bundled rules are active.',unsupportedOS:'Apple Intelligence requires macOS 26 or later. Bundled rules are active.',bridgeUnavailable:'Open Cookie Eater and reload Safari to reconnect. Bundled rules are active.',timeout:'Apple Intelligence is taking longer than expected. Bundled rules are active.'};
  $('#model').textContent=labels[r.model]||'Apple Intelligence is unavailable. Bundled rules are active.';
 }
 async function action(task){try{await task();await refresh();}catch{$('#message').textContent='Couldn’t update Cookie Eater. Close this popup and try again.';}}

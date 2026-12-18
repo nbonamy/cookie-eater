@@ -6,7 +6,7 @@
   globalThis.__cookieEaterRunning=true;
   let epoch=0,busy=false,finished=false,timer,href=location.href,stopped=false,ignoredRoots=new WeakSet();
   const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  const send=msg=>browser.runtime.sendMessage(msg);
+  const send=msg=>browser.runtime.sendMessage({policyVersion:1,...msg});
   const cookies=()=>{try{return document.cookie;}catch{return '';}};
   function schedule() {
     if(stopped || finished || busy || timer) return;
@@ -68,7 +68,7 @@
         if(!choice) {await outcome('needsAttention',interactions?'interactionLimit':'ambiguousControls');return;}
         const {candidate,action}=choice;
         const stateBeforeClick=await send({type:'state'}).catch(()=>null);
-        if(!current() || !stateBeforeClick || stateBeforeClick.paused) return;
+        if(!current() || !stateBeforeClick || stateBeforeClick.paused || (assessment && !stateBeforeClick.aiEnabled)) return;
         const fresh=inspect();
         if(!fresh || fresh.root!==snapshot.root || fresh.text!==snapshot.text) continue;
         const live=fresh.candidates.find(c=>c.element===candidate.element && c.label===candidate.label && c.text===candidate.text && c.state===candidate.state);

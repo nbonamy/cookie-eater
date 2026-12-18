@@ -6,7 +6,7 @@ Fewer banners. More browsing.
 
 Cookie Eater handles cookie consent automatically in Safari on Mac. It rejects optional cookies when possible, works through settings and legitimate-interest choices, and accepts when the only alternative is a paid subscription. Ambiguous choices stay untouched.
 
-Bundled rules handle familiar banners. Apple’s on-device Foundation Models interpret unfamiliar controls in their language. Browsing content and inference stay on your Mac. No account, telemetry, cloud inference, or remote rule service. See the [privacy policy](PRIVACY.md).
+Cookie Eater acts only inside supported cookie banners. Bundled rules handle familiar controls. Optional Apple Intelligence interprets other controls in those banners in their language. Unrecognized panels require a manual choice. Browsing content and inference stay on your Mac. No account, telemetry, cloud inference, or remote rule service. See the [privacy policy](PRIVACY.md).
 
 ## Install
 
@@ -15,7 +15,7 @@ Bundled rules handle familiar banners. Apple’s on-device Foundation Models int
 3. Open Cookie Eater, choose **Open Safari Settings**, and enable the extension.
 4. Allow access to the websites you choose, or select **Always Allow on Every Website**.
 
-It runs automatically. You can quit the companion app; Safari runs the extension independently. You do not need to click a button or use a shortcut on each website.
+It runs automatically. Reload pages that were already open when updating. You can quit the companion app; Safari runs the extension independently. You do not need to click a button or use a shortcut on each website.
 
 The download is a notarized universal app for Apple silicon and Intel Macs. Requires macOS 14 or later. On-device AI requires macOS 26 or later, a supported Mac, and an available Apple Intelligence model. Bundled rules remain available without AI. This version supports Mac only.
 
@@ -30,7 +30,7 @@ The Safari toolbar popup lets you pause a site, retry, toggle Apple Intelligence
 | Accepted | Cookies were accepted to continue when no free rejection path was found. |
 | Needs attention | The controls were ambiguous or the interaction could not finish safely. |
 
-Free rejection and settings take priority over acceptance. Cookie Eater avoids subscription, payment, sign-in, external navigation, and ambiguous controls. The model’s decisions are checked against live controls and an independent semantic assessment, with bounded interactions. Banner disappearance alone does not count as verified rejection.
+Free rejection and settings take priority over acceptance. Cookie Eater avoids subscription, payment, sign-in, external navigation, and ambiguous controls. A code-enforced boundary limits every click to a recognized consent component. The model’s decisions also pass live-control and independent semantic checks, with bounded interactions. Banner disappearance alone does not count as verified rejection.
 
 ## Build
 

@@ -1,6 +1,6 @@
 'use strict';
 const STATUSES = new Set(['verified','submitted','accepted','needsAttention']);
-const PROVIDERS = new Set(['OneTrust','Cookiebot','Didomi','TrustArc','Sourcepoint','Generic']);
+const PROVIDERS = new Set(['OneTrust','Cookiebot','Didomi','TrustArc','Sourcepoint','CookieHub','Tarteaucitron','Axeptio','Generic']);
 let writes = Promise.resolve();
 let modelBusy = false;
 const hostOf = url => { try { const u=new URL(url); return /^https?:$/.test(u.protocol) ? u.hostname : null; } catch { return null; } };
@@ -23,6 +23,9 @@ browser.runtime.onMessage.addListener((message,sender) => {
   if(!message || typeof message.type!=='string') return;
   const host=hostOf(sender.tab?.url);
   const ui=!sender.tab && sender.url?.startsWith(browser.runtime.getURL(''));
+  // Fail closed for scripts already injected by older versions until their tab reloads.
+  if(host && message.policyVersion!==1 && ['state','interpret','outcome'].includes(message.type))
+    return Promise.resolve({host,paused:true,aiEnabled:false,action:'none',model:'unsupportedClient'});
   if(message.type==='state' && host) return serial(async()=>({host,paused:(await config()).pausedSites.includes(host),aiEnabled:(await config()).aiEnabled}));
   if(message.type==='status' && ui) return native({type:'status'});
   if(message.type==='interpret' && (host || ui)) return (async()=>{
@@ -30,7 +33,12 @@ browser.runtime.onMessage.addListener((message,sender) => {
     if(!settings.aiEnabled || (host && settings.pausedSites.includes(host)) || modelBusy) return {action:'none',model:modelBusy?'busy':'disabled'};
     if(typeof message.banner!=='string'||message.banner.length>2000||(message.canSave!==undefined&&typeof message.canSave!=='boolean')||(message.dom!==undefined&&(typeof message.dom!=='string'||message.dom.length>3000))||!Array.isArray(message.candidates)||message.candidates.length>24) return {action:'none'};
     modelBusy=true;
-    try { return await native({type:'interpret',banner:message.banner,dom:message.dom,canSave:message.canSave,candidates:message.candidates}); }
+    try {
+      const result=await native({type:'interpret',banner:message.banner,dom:message.dom,canSave:message.canSave,candidates:message.candidates});
+      const current=await config();
+      if(!current.aiEnabled || (host && current.pausedSites.includes(host))) return {action:'none',model:'disabled'};
+      return result;
+    }
     finally { modelBusy=false; }
   })();
   if(message.type==='outcome' && host && !sender.tab.incognito) return serial(async()=>{

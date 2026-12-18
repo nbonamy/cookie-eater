@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const {JSDOM} = require('jsdom');
 const CE = require('../Extension/engine.js');
 const assessed=(candidateID,action='reject',extra={})=>({candidateID,action,effect:{reject:'rejectOptionalCookies',settings:'openConsentSettings',disable:'disableOptionalPurpose',save:'saveNecessaryOnly',accept:'acceptToContinue'}[action],requiresPaymentOrAccount:false,alternatives:'rejectionAvailable',...extra});
-const page = html => new JSDOM(html, {url:'https://example.com', pretendToBeVisual:true}).window;
-const dialog = inner => `<section role="dialog"><h2>Cookie preferences</h2>${inner}</section>`;
-function view(html) {const w=page(html); return CE.inspect(w.document, {visible: el=>!el.hidden && !el.closest('[hidden]')});}
+const page = (html,url='https://example.com') => new JSDOM(html, {url, pretendToBeVisual:true}).window;
+const dialog = inner => `<section id="onetrust-banner-sdk" role="dialog"><h2>Cookie preferences</h2>${inner}</section>`;
+function view(html,url) {const w=page(html,url); return CE.inspect(w.document, {visible: el=>!el.hidden && !el.closest('[hidden]')});}
 test('rejects direct English and French controls', ()=> {
   for (const text of ['Reject all','Tout refuser','Continuer sans accepter']) {
     const s=view(dialog(`<button>${text}</button><button>Accept all</button>`));
@@ -69,10 +69,9 @@ test('model can interpret a safe unfamiliar rejection phrase but never override 
   assert.equal(CE.validate(s,assessed('c0'),new Set(),true),true);
   assert.equal(CE.validate(s,{candidateID:'c1',action:'reject'},new Set(),true),false);
 });
-test('Libération-style subscribe-or-consent wall chooses acceptance without subscribing',()=>{
-  const s=view('<div class="publisher-overlay"><button>Refuser et s’abonner pour 1€ →</button><div><h2>Vos choix de cookies</h2><p>Accepter les cookies ou vous abonner.</p><button>En savoir plus</button><button>Accepter et continuer</button></div></div>');
-  assert.equal(s.cookieWall,true);assert.equal(CE.choose(s).action,'accept');assert.equal(CE.choose(s).candidate.label,'Accepter et continuer');
-  assert.equal(CE.validate(s,{candidateID:'c0',action:'reject'},new Set(),true),false);
+test('unrecognized subscribe-or-consent layers are left alone',()=>{
+ const s=view('<div class="publisher-overlay"><button>Refuser et s’abonner pour 1€ →</button><div><h2>Vos choix de cookies</h2><button>Accepter et continuer</button></div></div>');
+ assert.equal(s,null);
 });
 test('a free reject control takes priority over a subscription offer',()=>{
   const s=view(dialog('<button>Refuser et s’abonner pour 1€</button><button>Tout refuser</button><button>Accepter et continuer</button>'));
@@ -111,7 +110,7 @@ test('TF1 refusal confirmation wins over acceptance and Premium',()=>{
 
 test('model decisions use effects rather than language-specific labels',()=>{
   for(const label of ['ABLEHNUNG BESTÄTIGEN','Conferma il rifiuto','拒否を確認','رفض ملفات تعريف الارتباط']){
-    const s=view(`<section role="dialog"><h2>Datenschutz</h2><button>${label}</button></section>`);
+    const s=view(`<section id="onetrust-banner-sdk" role="dialog"><h2>Datenschutz</h2><button>${label}</button></section>`);
     assert.equal(CE.validate(s,assessed('c0'),new Set(),true),true);
     assert.equal(CE.validate(s,assessed('c0','reject',{requiresPaymentOrAccount:true}),new Set(),true),false);
     assert.equal(CE.validate(s,assessed('c0','reject',{effect:'acceptToContinue'}),new Set(),true),false);
@@ -120,7 +119,7 @@ test('model decisions use effects rather than language-specific labels',()=>{
 });
 
 test('discovers Sourcepoint consent frames without dialog roles or English labels',()=>{
-  const s=view('<div class="message-container"><div id="notice" class="message type-modal"><h2>Datenschutzeinstellungen</h2><button>Alle ablehnen</button><button>Zustimmen</button></div></div>');
+  const s=view('<div class="message-container"><div id="notice" class="message type-modal"><h2>Datenschutzeinstellungen</h2><button>Alle ablehnen</button><button>Zustimmen</button></div></div>','https://cdn.privacy-mgmt.com/index.html');
   assert.equal(s?.provider,'Sourcepoint');
   assert.equal(s.candidates.length,2);
 });
@@ -184,24 +183,24 @@ test('control IDs survive unrelated hidden controls appearing before them',()=>{
   assert.notEqual(after.candidates[0].id,before.candidates[0].id);
 });
 test('cookie consent takes priority over an unrelated location dialog and excluded roots stay ignored',()=>{
- const w=page('<section role="dialog" id="location"><h2>Select your country</h2><button>Close</button><button>Visit</button></section><section role="dialog" id="notice"><h2>À propos des cookies sur ce site</h2><button>Refuser tous les cookies</button><button>Tout autoriser</button></section>');
+ const w=page('<section role="dialog" id="location"><h2>Select your country</h2><button>Close</button><button>Visit</button></section><section role="dialog" id="ch2-dialog"><h2>À propos des cookies sur ce site</h2><button>Refuser tous les cookies</button><button>Tout autoriser</button></section>');
  const visible=()=>true,ignoredRoots=new WeakSet();
- assert.equal(CE.inspect(w.document,{visible}).root.id,'notice');
+ assert.equal(CE.inspect(w.document,{visible}).root.id,'ch2-dialog');
  ignoredRoots.add(w.document.querySelector('#location'));
- w.document.querySelector('#notice').remove();
+ w.document.querySelector('#ch2-dialog').remove();
  assert.equal(CE.inspect(w.document,{visible,ignoredRoots}),null);
 });
 test('discovers nested open shadow consent and resolves labels inside the same tree',()=>{
  const w=page('<h2 id="refuse-label">Accept all</h2><div id="widget"></div>');
  const outer=w.document.querySelector('#widget').attachShadow({mode:'open'});outer.innerHTML='<div id="nested"></div>';
- const inner=outer.querySelector('#nested').attachShadow({mode:'open'});inner.innerHTML='<section role="dialog"><h2>Cookie preferences</h2><span id="refuse-label">Continuer sans accepter</span><button aria-labelledby="refuse-label"></button><button>Accept all</button></section>';
+ const inner=outer.querySelector('#nested').attachShadow({mode:'open'});inner.innerHTML='<section id="onetrust-banner-sdk" role="dialog"><h2>Cookie preferences</h2><span id="refuse-label">Continuer sans accepter</span><button aria-labelledby="refuse-label"></button><button>Accept all</button></section>';
  const s=CE.inspect(w.document,{visible:()=>true});assert(s,'Consent inside an open shadow tree must be discoverable');
  assert.equal(CE.choose(s).candidate.label,'Continuer sans accepter');assert.equal(CE.choose(s).action,'reject');
  assert.match(CE.domSnapshot(s),/Continuer sans accepter/);
 });
 test('shadow visibility includes hidden, inert and aria-hidden ancestors across the host',()=>{
  const w=page('<div id="host"></div>');const host=w.document.querySelector('#host');
- const shadow=host.attachShadow({mode:'open'});shadow.innerHTML='<section role="dialog"><h2>Cookie preferences</h2><button>Reject all</button></section>';
+ const shadow=host.attachShadow({mode:'open'});shadow.innerHTML='<section id="onetrust-banner-sdk" role="dialog"><h2>Cookie preferences</h2><button>Reject all</button></section>';
  for(const el of [...w.document.querySelectorAll('*'),...shadow.querySelectorAll('*')])el.style.opacity='1';
  const button=shadow.querySelector('button');button.getClientRects=()=>[{}];
  assert.equal(CE.visible(button),true);
@@ -209,8 +208,47 @@ test('shadow visibility includes hidden, inert and aria-hidden ancestors across 
   host.setAttribute(key,value);assert.equal(CE.visible(button),false,key+'='+value);host.removeAttribute(key);host.style.opacity='1';
  }
 });
-test('discovers a floating consent panel without provider IDs, dialog roles or English text',()=>{
- const w=page('<nav style="position:fixed"><button>Produkte</button></nav><div style="position:fixed;bottom:0"><p>Ihre Datenschutzeinstellungen</p><button>Nur erforderliche zulassen</button><button>Alle akzeptieren</button></div>');
- const s=CE.inspect(w.document,{visible:()=>true});assert(s,'The model must receive unknown floating panels');assert.equal(s.root.tagName,'DIV');assert.equal(s.rulesEligible,false);assert.equal(CE.choose(s),null);
- assert.deepEqual(CE.modelCandidates(s).map(c=>c.label),['Nur erforderliche zulassen','Alle akzeptieren']);
+test('floating privacy prose without a recognized consent component stays untouched',()=>{
+ const w=page('<div style="position:fixed;bottom:0"><p>Ihre Datenschutzeinstellungen</p><button>Nur erforderliche zulassen</button><button>Alle akzeptieren</button></div>');
+ assert.equal(CE.inspect(w.document,{visible:()=>true}),null);
+});
+
+test('unrelated app panels cannot authorize clicks even when the model invents consent',()=>{
+ const panels=[
+  '<aside style="position:sticky"><h2>Happening now</h2><button>Listen to this Space</button></aside>',
+  '<section role="dialog"><h2>Video results</h2><button>Play video</button></section>',
+  '<section id="cookie-story" role="dialog"><h2>Cookies and privacy in the news</h2><button>Listen now</button><button>Reject all</button></section>',
+  '<section role="dialog"><h2>Choose your country</h2><button>Continue</button></section>'
+ ];
+ for(const html of panels){
+  const w=page(html),root=w.document.body.firstElementChild,element=root.querySelector('button');
+  const proposed={root,provider:'OneTrust',rulesEligible:true,text:root.textContent,isVisible:()=>true,candidates:[{id:'c0',element,label:element.textContent,text:element.textContent,normalized:CE.normalize(element.textContent),visible:true,disabled:false,state:null,toggle:false,radio:false}]};
+  assert.equal(CE.validate(proposed,assessed('c0'),new Set(),true),false,'A fabricated model assessment cannot make ordinary UI consent');
+  assert.equal(CE.validate(proposed,{candidateID:'c0',action:'reject'}),false);
+  assert.deepEqual(CE.modelCandidates(proposed),[]);
+  assert.equal(CE.inspect(w.document,{visible:()=>true}),null,'Unproven app panels must not reach inference');
+ }
+});
+test('a recognized consent marker is rechecked on the live DOM',()=>{
+ const w=page('<section id="onetrust-banner-sdk"><h2>Cookie preferences</h2><button>Use essential cookies only</button></section>');
+ const s=CE.inspect(w.document,{visible:()=>true});assert(s);assert.equal(CE.validate(s,assessed('c0'),new Set(),true),true);
+ s.root.removeAttribute('id');assert.equal(CE.validate(s,assessed('c0'),new Set(),true),false);
+});
+
+test('Axeptio actions require its consent widget and composed mount',()=>{
+ const w=page('<div id="axeptio_overlay" class="axeptio_mount"><div id="host"></div></div>');
+ const tree=w.document.querySelector('#host').attachShadow({mode:'open'});
+ tree.innerHTML='<section class="ax-widget-container" role="dialog"><h2>Choix de confidentialité</h2><button>Continuer sans accepter</button></section>';
+ const s=CE.inspect(w.document,{visible:()=>true});assert.equal(s?.provider,'Axeptio');assert.equal(CE.choose(s).action,'reject');
+ w.document.querySelector('#axeptio_overlay').className='ordinary-widget';
+ assert.equal(CE.inspect(w.document,{visible:()=>true}),null);assert.equal(CE.validate(s,assessed('c0'),new Set(),true),false);
+});
+test('quoted consent markup inside posts cannot grant click authority',()=>{
+ const w=page('<article><section id="onetrust-banner-sdk"><h2>Cookie preferences example</h2><button>Reject all</button></section></article>');
+ assert.equal(CE.inspect(w.document,{visible:()=>true}),null);
+});
+
+test('ordinary message notices cannot impersonate a Sourcepoint vendor frame',()=>{
+ const html='<div class="message-container"><div id="notice" class="message"><h2>Live audio</h2><button>Listen now</button></div></div>';
+ for(const url of ['https://x.com','https://privacy-mgmt.com.example.com'])assert.equal(view(html,url),null,url);
 });

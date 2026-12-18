@@ -3,7 +3,7 @@
   "subtitle": "Fewer banners. More browsing.",
   "primaryLocale": "en-US",
   "platform": "MAC_OS",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "bundleID": "com.nbonamy.CookieEater",
   "sku": "cookie-eater-macos",
   "price": "Free",

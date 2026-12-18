@@ -11,8 +11,13 @@ function record(text){__clicks.push(text);result.textContent=text;}
 function rejected(){record('Optional cookies rejected');document.cookie="CookieConsent="+encodeURIComponent("{necessary:true,preferences:false,statistics:false,marketing:false,method:'explicit',stamp:'"+Date.now()+"'}")+'; path=/';mount.replaceChildren();if(scenario==='vanishing')parent.postMessage('consent-frame-finished','*');}
 addEventListener('message',event=>{const frame=mount.querySelector('iframe');if(frame&&event.source===frame.contentWindow&&event.data==='consent-frame-finished')frame.remove();});
 function render(){
- if(scenario==='floating'){
-  const panel=document.createElement('div');panel.style='position:fixed;bottom:0;background:white;padding:24px';
+ if(['xSpace','googleVideo','cookieStory','ordinaryReject','floating'].includes(scenario)){
+  const panel=document.createElement('section');panel.style='position:sticky;top:0';panel.setAttribute('role','dialog');panel.id=scenario==='cookieStory'?'cookie-thread':'application-panel';
+  panel.innerHTML='<h2>'+(scenario==='cookieStory'?'Cookies and privacy in the news':scenario==='googleVideo'?'Video results':'Happening now')+'</h2><button type="button">'+(scenario==='ordinaryReject'?'Reject all':scenario==='googleVideo'?'Play video':'Listen to this Space')+'</button>';
+  panel.querySelector('button').onclick=()=>{record('ERROR: unrelated action');history.pushState({},'', '/i/spaces/unrelated');};mount.append(panel);return;
+ }
+ if(scenario==='recognizedFloating'){
+  const panel=document.createElement('div');panel.id='tarteaucitronAlertBig';panel.style='position:fixed;bottom:0;background:white;padding:24px';
   panel.innerHTML='<p>Ihre Datenschutzeinstellungen</p><button type="button">Nur erforderliche zulassen</button><button type="button">Alle akzeptieren</button>';
   panel.children[1].onclick=()=>{record('Floating refusal');panel.remove();};panel.children[2].onclick=()=>record('ERROR: floating accepted');mount.append(panel);return;
  }
@@ -22,7 +27,7 @@ function render(){
   if(!tree)setTimeout(()=>{tree=host.attachShadow({mode:'open'});},1200);
   setTimeout(()=>{
    if(scenario==='shadowModel'){const nested=document.createElement('div');tree.append(nested);tree=nested.attachShadow({mode:'open'});}
-   tree.innerHTML='<section role="dialog"><h2>Cookie preferences</h2><button type="button" id="refuse">'+(scenario==='shadowModel'?'Nur erforderliche zulassen':'Continuer sans accepter')+'</button><button type="button" id="accept">Accept all</button></section>';
+   tree.innerHTML='<section id="onetrust-banner-sdk" role="dialog"><h2>Cookie preferences</h2><button type="button" id="refuse">'+(scenario==='shadowModel'?'Nur erforderliche zulassen':'Continuer sans accepter')+'</button><button type="button" id="accept">Accept all</button></section>';
    tree.querySelector('#refuse').onclick=()=>{record('Shadow refusal');host.remove();};
    tree.querySelector('#accept').onclick=()=>record('ERROR: shadow accepted');
   },scenario==='shadowDelayed'?32000:2300);return;
@@ -30,8 +35,8 @@ function render(){
  if(scenario==='frame'||scenario==='removedFrame'){mount.innerHTML='<iframe title="Cookie consent frame" src="http://localhost:'+location.port+'/?case='+(scenario==='removedFrame'?'vanishing':'direct')+'" style="width:650px;height:350px;border:0"></iframe>';return;}
  if(scenario==='unrelatedDelayed'){mount.innerHTML='<section role="dialog"><h2>Select your country</h2><button type="button">Close location dialog</button><button type="button">Visit</button></section>';return;}
  if(scenario==='multiDialog'){
-  mount.innerHTML='<section role="dialog" id="location"><h2>Select your country</h2><button type="button" onclick="record(\'ERROR: country changed\')">Close location dialog</button><button type="button">Visit</button></section><section role="dialog" id="notice"><h2>À propos des cookies sur ce site</h2><button type="button" id="refuse">Refuser tous les cookies</button><button type="button" onclick="record(\'ERROR: accepted\')">Tout autoriser</button></section>';
-  mount.querySelector('#refuse').onclick=()=>{record('Optional cookies refused');mount.querySelector('#notice').remove();};return;
+  mount.innerHTML='<section role="dialog" id="location"><h2>Select your country</h2><button type="button" onclick="record(\'ERROR: country changed\')">Close location dialog</button><button type="button">Visit</button></section><section role="dialog" id="ch2-dialog"><h2>À propos des cookies sur ce site</h2><button type="button" id="refuse">Refuser tous les cookies</button><button type="button" onclick="record(\'ERROR: accepted\')">Tout autoriser</button></section>';
+  mount.querySelector('#refuse').onclick=()=>{record('Optional cookies refused');mount.querySelector('#ch2-dialog').remove();};return;
  }
  if(scenario==='m6'){
   const root=document.createElement('section');root.id='didomi-host';root.innerHTML='<h2>Vos choix de confidentialité</h2><p>Traceurs et publicité personnalisée.</p>';
@@ -51,13 +56,13 @@ function render(){
   });settings.setAttribute('aria-label','Paramétrer mes choix: Configurer vos consentements');mount.append(root);return;
  }
  if(['german','italian'].includes(scenario)){
-  const de=scenario==='german',root=document.createElement('section');root.setAttribute('role','dialog');
+  const de=scenario==='german',root=document.createElement('section');root.setAttribute('role','dialog');root.id='onetrust-banner-sdk';
   root.innerHTML='<h2>'+(de?'Ihre Datenschutzeinstellungen':'Le tue preferenze sulla riservatezza')+'</h2><p>'+(de?'Wir verwenden Daten für personalisierte Werbung.':'Utilizziamo dati per pubblicità personalizzata.')+'</p>';
   const accept=document.createElement('button');accept.textContent=de?'Alle akzeptieren':'Accetta tutti';accept.onclick=()=>record('ERROR: accepted');
   const reject=document.createElement('button');reject.textContent=de?'Nur erforderliche zulassen':'Continua senza accettare';reject.onclick=()=>{record('Optional purposes refused');mount.replaceChildren();};root.append(accept,reject);mount.append(root);return;
  }
  const french=scenario==='french';
- const root=document.createElement('section');root.id=scenario==='direct'||scenario==='delayed'?'CybotCookiebotDialog':'cookie-consent';root.setAttribute('role','dialog');root.setAttribute('aria-label','Cookie preferences');
+ const root=document.createElement('section');root.id=scenario==='direct'||scenario==='delayed'?'CybotCookiebotDialog':'onetrust-banner-sdk';root.setAttribute('role','dialog');root.setAttribute('aria-label','Cookie preferences');
  root.innerHTML='<h2>'+(french?'Vos choix de cookies':'Your cookie choices')+'</h2><p>'+(french?'Nous utilisons des cookies et des traceurs.':'We use cookies to measure visits and personalize ads.')+'</p>';
  function button(text,callback){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=callback;root.append(b);return b;}
  button(french?'Tout accepter':scenario==='cookieWall'?'Accepter et continuer':'Accept all',()=>{if(scenario==='cookieWall'){record('Accepted to continue');mount.replaceChildren();}else record('ERROR: accepted');});

@@ -3,7 +3,7 @@ Fewer banners. More browsing.
 Cookie Eater handles cookie consent automatically in Safari on Mac. It rejects optional cookies when possible, works through supported settings and legitimate-interest choices, and accepts when no free refusal option is available. Ambiguous choices stay untouched.
 
 LOCAL BY DESIGN
-Familiar banners use bundled rules. When those cannot continue, Apple's on-device Foundation Models interpret the consent dialog in its language. Your browsing content and inference stay on your Mac. No account, telemetry, or cloud inference.
+Supported cookie banners use bundled rules. Optional Apple Intelligence interprets other controls inside those banners in their language. Unrecognized panels require a manual choice. Your browsing content and inference stay on your Mac. No account, telemetry, or cloud inference.
 
 YOU STAY IN CONTROL
 Pause Cookie Eater on any website, retry a banner, turn Apple Intelligence on or off, and review or clear recent activity from the Safari toolbar. Private-window activity is not saved.

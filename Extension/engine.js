@@ -20,7 +20,32 @@
     ['Didomi','#didomi-host'],
     ['TrustArc','#truste-consent-track, #trustarc-consent'],
     ['Sourcepoint','.message-container #notice.message, #sp_message_container'],
+    ['CookieHub','#ch2-dialog, .ch2-dialog'],
+    ['Tarteaucitron','#tarteaucitron, #tarteaucitronAlertBig'],
+    ['Axeptio','#axeptio_overlay [role="dialog"], .ax-widget-container[role="dialog"]'],
   ];
+  // A model verdict, dialog role, floating position or cookie-related prose never
+  // grants click authority. Only a recognized consent component owns actions.
+  function consentProvider(root) {
+    if(!root?.isConnected || root.closest('article, [role="article"], [role="feed"], [data-testid="tweet"]')) return null;
+    for(const [provider,selector] of providers) {
+      if(!root.matches(selector)) continue;
+      // Sourcepoint's generic notice classes only prove ownership inside its vendor frame.
+      if(provider==='Sourcepoint' && !root.matches('#sp_message_container')) {
+        const host=new URL(root.ownerDocument.URL).hostname;
+        if(host!=='privacy-mgmt.com' && !host.endsWith('.privacy-mgmt.com')) continue;
+      }
+      if(provider==='Axeptio') {
+        let mounted=false;
+        for(let el=root;el;el=el.parentElement || el.getRootNode().host) {
+          if(el.matches('#axeptio_overlay.axeptio_mount')) {mounted=true;break;}
+        }
+        if(!mounted) continue;
+      }
+      return provider;
+    }
+    return null;
+  }
   const direct = /^(reject all( cookies)?|reject( optional| non-essential)( cookies)?|decline( all| optional)?( cookies)?|deny all( cookies)?|only (necessary|essential)( cookies)?|(necessary|essential)( cookies)? only|tout refuser|refuser( tous les cookies| les cookies optionnels| les cookies facultatifs)?|continuer sans accepter|uniquement les cookies necessaires)$/;
   const accepts = /^(accept all( cookies)?|accept( cookies)? and continue|allow all( cookies)?|i agree|accepter( tous les cookies)?|tout accepter|accepter et continuer)$/;
   const settings = /^(manage( cookie)? (preferences|settings|cookies)|cookie settings|preferences|customi[sz]e( settings)?|settings|parametrer|personnaliser|gerer( mes| les)? (preferences|cookies)|parametres( des cookies)?|choisir mes cookies)$/;
@@ -59,39 +84,8 @@
     const isVisible=options.visible || visible;
     const roots=[],trees=scopes(doc);
     for (const [provider,selector] of providers) for(const tree of trees) for(const el of tree.querySelectorAll(selector)) roots.push({el,provider});
-    for(const tree of trees) for(const el of tree.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog, [id*="cookie" i], [id*="consent" i], [class*="cookie-banner" i], [class*="consent-banner" i]')) {
-      if(!roots.some(r=>r.el===el)) roots.push({el,provider:'Generic'});
-      if(roots.length>=40) break;
-    }
-    // Unfamiliar banners may have no consent IDs or dialog role. Floating panels
-    // reach the same consent classifier; navigation and forms are not consent roots.
-    const buttons=trees.flatMap(tree=>[...tree.querySelectorAll('button, [role="button"]')]).slice(0,200);
-    const floating=new Set();
-    for(const button of buttons) {
-      if(!isVisible(button)) continue;
-      for(let el=button.parentElement,depth=0;el && el!==doc.body && depth<6;el=el.parentElement,depth++) {
-        if(roots.some(r=>r.el===el) || floating.has(el)) break;
-        if(!['fixed','sticky'].includes(doc.defaultView.getComputedStyle(el).position)) continue;
-        if(!el.matches('main') && !el.closest('header, nav, form, [role="navigation"], [role="banner"], [role="search"]')) floating.add(el);
-        break;
-      }
-      if(floating.size>=20) break;
-    }
-    for(const el of floating) roots.push({el,provider:'Generic'});
-    // Some publishers render a custom subscribe-or-consent layer without dialog semantics.
-    for(const button of buttons) {
-      if(!/^(refuser|reject|decline).*\b(abonner|subscribe|subscription)/.test(normalize(label(button))) || !isVisible(button)) continue;
-      for(let el=button.parentElement,depth=0;el && el!==doc.body && depth<6;el=el.parentElement,depth++) {
-        const text=el.innerText||el.textContent||'';
-        if(text.length>10000) break;
-        if(/cookies/i.test(text) && [...el.querySelectorAll('button, [role="button"]')].some(b=>/^(accepter|accept)/.test(normalize(label(b))))) {
-          roots.unshift({el,provider:'Generic'});break;
-        }
-      }
-    }
-    let fallback=null;
     for(const {el,provider} of roots) {
-      if(options.ignoredRoots?.has(el) || el===doc.body || el===doc.documentElement || !isVisible(el)) continue;
+      if(options.ignoredRoots?.has(el) || el===doc.body || el===doc.documentElement || consentProvider(el)!==provider || !isVisible(el)) continue;
       const text=(el.innerText||el.textContent||'').trim();
       if(!text || text.length>18000) continue;
       const controls=[...el.querySelectorAll('button, input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], [role="radio"], [role="button"], [role="switch"], [role="checkbox"], [role="tab"], a[href]')];
@@ -105,12 +99,11 @@
       if(candidates.some(c=>c.visible)) {
         const wall=/[€$£]|\b(payant|paid|subscription|abonnement)\b/i.test(text)&&candidates.some(c=>c.visible && /^(refuser|reject|decline).*\b(abonner|subscribe|subscription)/.test(c.normalized));
         const freeChoice=candidates.some(c=>c.visible && !c.disabled && (direct.test(c.normalized)||settings.test(c.normalized)));
-        const snapshot={root:el,provider,rulesEligible:provider!=='Generic'||/\b(cookie|cookies|traceurs|consent|consentement)\b/i.test(text),text:text.slice(0,2000),candidates,isVisible,cookieWall:wall&&!freeChoice,onlyAcceptance:candidates.some(c=>c.visible&&!c.disabled&&accepts.test(c.normalized))&&candidates.filter(c=>c.visible&&!c.disabled).every(c=>!c.toggle&&(accepts.test(c.normalized)||(c.element.tagName==='A'&&/^(privacy policy|cookie policy|politique de confidentialite|politique des cookies)$/.test(c.normalized))))};
-        if(snapshot.rulesEligible) return snapshot;
-        fallback ||= snapshot;
+        const snapshot={root:el,provider,rulesEligible:true,text:text.slice(0,2000),candidates,isVisible,cookieWall:wall&&!freeChoice,onlyAcceptance:candidates.some(c=>c.visible&&!c.disabled&&accepts.test(c.normalized))&&candidates.filter(c=>c.visible&&!c.disabled).every(c=>!c.toggle&&(accepts.test(c.normalized)||(c.element.tagName==='A'&&/^(privacy policy|cookie policy|politique de confidentialite|politique des cookies)$/.test(c.normalized))))};
+        return snapshot;
       }
     }
-    return fallback;
+    return null;
   }
   function usable(c) {
     if(!c || !c.visible || c.disabled || !c.element.isConnected || !c.label) return false;
@@ -122,6 +115,7 @@
     return true;
   }
   function modelCandidates(s, excluded=new WeakSet()) {
+    if(!s || !consentProvider(s.root)) return [];
     return s.candidates.filter(c=>!excluded.has(c.element) && usable(c) && c.element.matches('button, input, [role="radio"], [role="button"], [role="switch"], [role="checkbox"], [role="tab"]'));
   }
   function modelSaveReady(s) {
@@ -166,7 +160,7 @@
     return toggles.every(c=> essential.test(c.normalized) ? (c.disabled || c.state===true) : c.visible && optional.test(c.normalized) && c.state===false);
   }
   function validate(s, decision, visited=new Set(), semantic=false) {
-    if(!s || !decision) return false;
+    if(!s || !decision || !consentProvider(s.root)) return false;
     const c=s.candidates.find(c=>c.id===decision.candidateID);
     if(!usable(c) || !s.root.contains(c.element)) return false;
     // The model owns language and meaning; code validates the bounded action and live DOM.
@@ -195,7 +189,7 @@
     }
   }
   function choose(s, visited=new Set(), excluded=new WeakSet()) {
-    if(!s || !s.rulesEligible) return null;
+    if(!s || !consentProvider(s.root)) return null;
     for(const action of ['reject','disable','tab','save','settings','accept']) {
       for(const candidate of s.candidates) if(!excluded.has(candidate.element) && validate(s,{candidateID:candidate.id,action},visited)) return {action,candidate};
     }

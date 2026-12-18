@@ -11,3 +11,5 @@ The preference is to reject optional cookies, including applicable legitimate-in
 Outcomes distinguish Requested from Verified. Stored Cookiebot category flags are currently required for Verified; banner disappearance alone does not establish rejection. Recent history is local and bounded to 100 records; private-window outcomes are not stored.
 
 For live testing, M6 and TF1 exercise multi-step rejection; ProBikeShop exercises consent alongside unrelated country-selection UI. Website banners can change or fail to appear by region or prior consent. No CAPTCHA bypass is performed.
+
+AI operates only inside recognized consent components. Ordinary dialogs, floating app controls, feed items, and video previews cannot authorize clicks. Reload pages after updating; scripts injected by older versions are paused.
